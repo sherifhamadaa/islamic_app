@@ -50,7 +50,6 @@ flutter run
 ## Roadmap
 
 - Replace the static home screen content with real prayer times and a daily verse
-- Add screenshots and a demo video to this README
 - Replace the default widget test with tests for the search service
 
 ## Author
