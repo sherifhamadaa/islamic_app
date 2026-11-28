@@ -32,12 +32,18 @@ dependencies:
     sdk: flutter
   mushaf_text: ^1.4.1
   shared_preferences: ^2.5.6
+  adhan: ^2.0.0+1
+  geolocator: ^14.1.2
+  flutter_compass: ^0.8.1
 
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   iconsax_flutter: ^1.0.1
+
+dependency_overrides:
+  shared_preferences_android: 2.4.28
 
 dev_dependencies:
   flutter_test:
@@ -65,6 +71,28 @@ flutter:
     - assets/images/
     - assets/data/quran-simple
     - assets/data/pages.json
+    - assets/uns/
+
+  fonts:
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+    - family: KFGQPCHafs
+      fonts:
+        - asset: assets/fonts/KFGQPC_Hafs_V30.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

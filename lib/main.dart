@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'app.dart';
+
+import 'uns/uns_app.dart';
 
 void main() {
-  runApp( IslamicApp());
-
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const UnsApp());
 }
