@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import '../data/hijri_util.dart'; // أدوات التاريخ الهجري
 import '../data/quran_data.dart';
 import '../theme.dart';
+import '../widgets/islami_pattern.dart'; // طبقة الزخرفة النجمية
 import 'adhkar_screen.dart';
 import 'hadith_screen.dart';
 import 'hijri_calendar_screen.dart'; // شاشة التقويم الهجري
 import 'misc_screens.dart';
 import 'mushaf_screen.dart' show LastRead;
 import 'prayer_screen.dart';
+import '../services/adhan_service.dart'; // الأذان التلقائي
+import '../services/widget_service.dart'; // تحديث ودجت الشاشة الرئيسية
 import 'qibla_screen.dart';
 
 class IslamiHomeScreen extends StatefulWidget {
@@ -35,17 +38,50 @@ class _IslamiHomeScreenState extends State<IslamiHomeScreen> {
     _timer = Timer.periodic(Duration(minutes: 1), (_) => _load());
   }
 
+  bool _first = true; // أول تحميل بعد فتح التطبيق
+  int _pushedDay = 0; // آخر يوم أرسلنا فيه بيانات الودجت
+  Ayah? _verse; // آية اليوم
+  String _verseSurah = ''; // اسم سورة آية اليوم
+
+  // آيات قصيرة (سورة، آية) تتبدل يوميًا بالترتيب
+  static const _verseRefs = <List<int>>[
+    [13, 28], [94, 5], [94, 6], [2, 152], [2, 153], [3, 139], [3, 173], [12, 18], [14, 7], [15, 99],
+    [16, 128], [29, 69], [39, 10], [40, 60], [65, 3], [93, 3], [93, 5], [20, 46], [57, 4], [9, 51],
+    [10, 62], [11, 115], [33, 3], [48, 4], [64, 11], [4, 28], [2, 286], [55, 13], [47, 7], [51, 56],
+  ];
+
+  Ayah? _pickVerse(QuranData d) { // يختار آية اليوم: قصيرة ومختلفة كل يوم
+    final day = DateTime.now().difference(DateTime(2024)).inDays; // رقم اليوم
+    for (var k = 0; k < _verseRefs.length; k++) { // نجرّب بدءًا من آية اليوم
+      final r = _verseRefs[(day + k) % _verseRefs.length]; // المرجع
+      final a = d.find(r[0], r[1]); // الآية
+      if (a != null && a.text.length <= 110) return a; // قصيرة بما يكفي
+    } // نهاية الحلقة
+    return null; // لم نجد
+  } // نهاية الدالة
+
   Future<void> _load() async {
     final p = await PrayerController.load();
     final page = await LastRead.get();
+    if (!mounted) return;
+    setState(() { _prayer = p; _lastPage = page; }); // نعرض المواقيت فورًا
+    AdhanService.reschedule(); // نجدول الأذان لأسبوع (مرة في الجلسة)
+    if (_first) { // نؤخر قراءة ملف القرآن الكبير حتى يستقر أول إطار
+      _first = false;
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+      if (!mounted) return;
+    }
     final data = await QuranData.load();
     final ayat = data.page(page);
     if (!mounted) return;
+    final v = _pickVerse(data); // آية اليوم
     setState(() {
-      _prayer = p;
-      _lastPage = page;
       _lastSurah = ayat.isEmpty ? '' : data.surah(ayat.first.surah).name;
+      _verse = v;
+      _verseSurah = v == null ? '' : data.surah(v.surah).name;
     });
+    final today = DateTime.now().day; // اليوم الحالي
+    if (_pushedDay != today) { _pushedDay = today; IslamiWidget.push(); } // نحدّث الودجت مرة في اليوم فقط
   }
 
   @override
@@ -99,7 +135,9 @@ class _IslamiHomeScreenState extends State<IslamiHomeScreen> {
   Widget build(BuildContext context) {
     final next = _prayer?.day.next;
     final done = _prayer?.day.entries.where((e) => e.nameAr != 'الشروق' && e.time.isBefore(DateTime.now())).length ?? 0;
-    return SafeArea(
+    return Stack(children: [ // طبقات: الزخرفة خلف المحتوى
+      Positioned.fill(child: IslamiPattern()), // الزخرفة النجمية الخافتة
+      SafeArea(
       child: ListView(
         padding: EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
@@ -144,10 +182,9 @@ class _IslamiHomeScreenState extends State<IslamiHomeScreen> {
           Row(children: [
             Expanded(
               child: _BigTile(
-                dark: true,
                 icon: Icons.menu_book_rounded,
                 title: 'المصحف',
-                subtitle: _lastSurah.isEmpty ? 'ابدأ القراءة' : 'آخر قراءة: $_lastSurah ${Islami.ar(_lastPage)}',
+                subtitle: _lastSurah.isEmpty ? (_lastPage > 1 ? 'تابع القراءة' : 'ابدأ القراءة') : 'آخر قراءة: $_lastSurah ${Islami.ar(_lastPage)}',
                 onTap: () => widget.onTab(1),
               ),
             ),
@@ -171,21 +208,21 @@ class _IslamiHomeScreenState extends State<IslamiHomeScreen> {
             _SmallTile(icon: Icons.wb_twilight_rounded, label: 'الأذكار', onTap: () => _push(AdhkarScreen())),
             _SmallTile(icon: Icons.explore_outlined, label: 'القبلة', onTap: () => _push(QiblaScreen())),
             _SmallTile(icon: Icons.radio_button_checked_rounded, label: 'التسبيح', onTap: () => _push(TasbeehScreen())),
-            _SmallTile(icon: Icons.volunteer_activism_outlined, label: 'الأدعية', onTap: () => _push(AdhkarScreen())),
           ]),
           SizedBox(height: 18),
           Divider(),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ',
+              Text(_verse?.text ?? 'أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ',
                   style: TextStyle(fontFamily: Islami.quran, fontSize: 22, height: 2, color: Islami.quranInk)),
-              Text('آية اليوم · الرعد ٢٨', style: TextStyle(fontSize: 12, color: Islami.ink3)),
+              Text(_verse == null ? 'آية اليوم · الرعد ٢٨' : 'آية اليوم · $_verseSurah ${Islami.ar(_verse!.number)}', style: TextStyle(fontSize: 12, color: Islami.ink3)),
             ]),
           ),
         ],
       ),
-    );
+    ), // نهاية SafeArea
+    ]); // نهاية الطبقات
   }
 }
 

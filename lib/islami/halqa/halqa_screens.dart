@@ -17,7 +17,13 @@ class HalqaBackend {
 
   static HalqaRepository get repo => _repo ??= HalqaRepository();
 
-  static Future<void> init(FirebaseOptions options) async {
+  static Future<void>? _initFuture; // عملية التهيئة الجارية
+
+  static Future<void> get whenDone => _initFuture ?? Future.value(); // ننتظر انتهاء التهيئة
+
+  static Future<void> init(FirebaseOptions options) => _initFuture ??= _run(options); // تهيئة مرة واحدة
+
+  static Future<void> _run(FirebaseOptions options) async { // التهيئة الفعلية
     try {
       await Firebase.initializeApp(options: options);
       ready = true;
@@ -71,6 +77,17 @@ Future<String?> _askName(BuildContext context) async {
   return name;
 }
 
+int _perParse(String t) { // تحويل النص إلى رقم (يدعم الأرقام العربية)
+  const ar = '٠١٢٣٤٥٦٧٨٩'; // الأرقام العربية
+  final w = t.split('').map((c) => ar.contains(c) ? ar.indexOf(c).toString() : c).join(); // نحولها لإنجليزية
+  return int.tryParse(w) ?? 0; // رقم أو صفر عند الفشل
+} // نهاية الدالة
+
+bool _perValid(String t) { // هل العدد بين ١ و٣٠
+  final n = _perParse(t); // الرقم
+  return n >= 1 && n <= 30; // الشرط
+} // نهاية الدالة
+
 class HalqaScreen extends StatefulWidget {
   const HalqaScreen({super.key});
 
@@ -81,18 +98,25 @@ class HalqaScreen extends StatefulWidget {
 class _HalqaScreenState extends State<HalqaScreen> {
   Future<void>? _signIn;
   bool _busy = false;
+  bool _initDone = false; // هل انتهت تهيئة Firebase
 
   @override
   void initState() {
     super.initState();
-    if (HalqaBackend.ready) _signIn = HalqaBackend.repo.ensureSignedIn();
+    HalqaBackend.whenDone.then((_) { // ننتظر Firebase في الخلفية
+      if (!mounted) return; // لو خرج المستخدم
+      setState(() { // نحدّث الشاشة
+        _initDone = true; // انتهت التهيئة
+        if (HalqaBackend.ready) _signIn = HalqaBackend.repo.ensureSignedIn(); // تسجيل الدخول المجهول
+      }); // نهاية التحديث
+    }); // نهاية الانتظار
   }
 
   Future<void> _create() async {
     final name = await _askName(context);
     if (name == null || !mounted) return;
     final title = TextEditingController(text: 'ختمة العيلة');
-    var perMember = 3;
+    final perCtl = TextEditingController(text: '3'); // خانة عدد الأجزاء لكل شخص
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -101,20 +125,24 @@ class _HalqaScreenState extends State<HalqaScreen> {
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             TextField(controller: title, decoration: InputDecoration(labelText: 'اسم الحلقة')),
             SizedBox(height: 16),
-            Text('كل واحد ياخد كام جزء؟', style: TextStyle(color: Islami.ink2)),
-            SizedBox(height: 8),
-            Wrap(spacing: 6, children: [
-              for (final n in [1, 2, 3, 5, 10])
-                ChoiceChip(
-                  label: Text(Islami.ar(n)),
-                  selected: perMember == n,
-                  onSelected: (_) => setLocal(() => perMember = n),
-                ),
-            ]),
+            Text('كل واحد ياخد كام جزء؟ (من ١ إلى ٣٠)', style: TextStyle(color: Islami.ink2)), // نص السؤال
+            SizedBox(height: 8), // مسافة
+            TextField( // خانة كتابة العدد
+              controller: perCtl, // المتحكم
+              keyboardType: TextInputType.number, // لوحة أرقام
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩]'))], // أرقام فقط عربية أو إنجليزية
+              maxLength: 2, // رقمان كحد أقصى
+              onChanged: (_) => setLocal(() {}), // نعيد البناء لتحديث رسالة الخطأ
+              decoration: InputDecoration( // شكل الخانة
+                labelText: 'عدد الأجزاء', // عنوان الخانة
+                counterText: '', // نخفي عداد الحروف
+                errorText: _perValid(perCtl.text) ? null : 'اكتب رقم من ١ إلى ٣٠', // رسالة الخطأ
+              ), // نهاية الشكل
+            ), // نهاية الخانة
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: Text('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text('اعمل الحلقة')),
+            FilledButton(onPressed: _perValid(perCtl.text) ? () => Navigator.pop(context, true) : null, child: Text('اعمل الحلقة')), // معطّل لو العدد غير صالح
           ],
         ),
       ),
@@ -125,7 +153,7 @@ class _HalqaScreenState extends State<HalqaScreen> {
       final id = await HalqaBackend.repo.createHalqa(
         name: title.text.trim().isEmpty ? 'ختمة جماعية' : title.text.trim(),
         ownerName: name,
-        juzPerMember: perMember,
+        juzPerMember: _perParse(perCtl.text), // العدد الذي كتبه المستخدم
       );
       if (mounted) _open(id);
     } catch (e) {
@@ -181,7 +209,9 @@ class _HalqaScreenState extends State<HalqaScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('الحلقة')),
-      body: !HalqaBackend.ready
+      body: !_initDone
+          ? Center(child: CircularProgressIndicator(color: Islami.emerald)) // Firebase لسه بيتهيأ
+          : !HalqaBackend.ready
           ? _Message(icon: Icons.cloud_off_rounded, text: 'الحلقة مش متاحة دلوقتي. اتأكد من الإنترنت وافتح التطبيق تاني.')
           : FutureBuilder<void>(
               future: _signIn,
@@ -316,6 +346,37 @@ class _HalqaDetailScreenState extends State<HalqaDetailScreen> {
     }
   }
 
+  Future<void> _delete(Halqa h) async { // حذف الحلقة بعد تأكيد
+    final ok = await showDialog<bool>( // نافذة التأكيد
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('حذف الحلقة؟'), // العنوان
+        content: Text('هتتمسح حلقة «${h.name}» بكل أجزائها ومشاركيها، ومش هينفع ترجعها.'), // التحذير
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text('إلغاء')), // رجوع
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true), // تأكيد
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700), // لون تحذيري
+            child: Text('احذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return; // لم يؤكد
+    setState(() => _busy = true); // مشغول
+    try {
+      await _repo.deleteHalqa(widget.halqaId); // نحذف
+      if (mounted) { // لو الشاشة ما زالت موجودة
+        _toast(context, 'اتحذفت الحلقة'); // رسالة
+        Navigator.pop(context); // نخرج من الشاشة
+      } // نهاية الشرط
+    } catch (e) {
+      if (mounted) _toast(context, _friendlyError(e)); // نعرض الخطأ
+    } finally {
+      if (mounted) setState(() => _busy = false); // نفك الانشغال
+    }
+  } // نهاية الدالة
+
   void _share(Halqa h) {
     SharePlus.instance.share(ShareParams(
       text: 'انضم لحلقة «${h.name}» على تطبيق إسلامي ونختم القرآن سوا 🤍\n'
@@ -372,9 +433,17 @@ class _HalqaDetailScreenState extends State<HalqaDetailScreen> {
       builder: (context, hs) {
         final h = hs.data;
         return Scaffold(
-          appBar: AppBar(title: Text(h?.name ?? 'الحلقة')),
+          appBar: AppBar(
+            title: Text(h?.name ?? 'الحلقة'),
+            actions: [
+              if (h != null && h.ownerId.isNotEmpty && h.ownerId == _repo.uid) // الحذف لصاحب الحلقة فقط
+                IconButton(tooltip: 'حذف الحلقة', onPressed: _busy ? null : () => _delete(h), icon: Icon(Icons.delete_outline_rounded)), // زر الحذف
+            ],
+          ),
           body: h == null
               ? Center(child: CircularProgressIndicator(color: Islami.emerald))
+              : h.ownerId.isEmpty // الحلقة اتمسحت
+                  ? Center(child: Text('الحلقة دي اتحذفت')) // رسالة للأعضاء الآخرين
               : StreamBuilder<List<JuzSlot>>(
                   stream: _repo.watchJuz(widget.halqaId),
                   builder: (context, js) => _body(h, js.data ?? []),

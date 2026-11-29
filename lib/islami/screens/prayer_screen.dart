@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart'; // حفظ آخر موقع
 
 import '../services/prayer_service.dart';
 import '../theme.dart';
@@ -17,15 +18,51 @@ class PrayerController {
   static final cairo = Coordinates(30.0444, 31.2357);
   static Coordinates? _coords;
 
+  static bool _denied = false; // لو رُفض الموقع لا نكرر الطلب في نفس الجلسة
+  static bool _refreshing = false; // تحديث الموقع جارٍ
+
+  static Future<void> _save(Coordinates c) async { // نحفظ الموقع للفتح السريع القادم
+    final sp = await SharedPreferences.getInstance();
+    await sp.setDouble('islami_lat', c.latitude);
+    await sp.setDouble('islami_lng', c.longitude);
+  }
+
+  static Future<void> _refreshCoords() async { // تحديث الموقع في الخلفية دون تعطيل الشاشة
+    if (_refreshing || _denied) return;
+    _refreshing = true;
+    try {
+      final c = await service.currentCoordinates();
+      _coords = c;
+      await _save(c);
+    } catch (_) {
+      _denied = true;
+    }
+    _refreshing = false;
+  }
+
   static Future<PrayerState> load() async {
     var fallback = false;
-    try {
-      _coords ??= await service.currentCoordinates();
-    } catch (_) {
-      fallback = true;
+    if (_coords == null) {
+      final sp = await SharedPreferences.getInstance();
+      final lat = sp.getDouble('islami_lat');
+      final lng = sp.getDouble('islami_lng');
+      if (lat != null && lng != null) { // آخر موقع محفوظ: نعرض فورًا ونحدّث بعدها
+        _coords = Coordinates(lat, lng);
+        _refreshCoords();
+      } else if (!_denied) { // أول مرة: ننتظر الموقع
+        try {
+          _coords = await service.currentCoordinates();
+          await _save(_coords!);
+        } catch (_) {
+          _denied = true;
+          fallback = true;
+        }
+      } else {
+        fallback = true;
+      }
     }
     final c = _coords ?? cairo;
-    return PrayerState(service.forDate(c, DateTime.now()), fallback);
+    return PrayerState(service.forDate(c, DateTime.now()), fallback || _coords == null);
   }
 
   static Coordinates get coordinates => _coords ?? cairo;

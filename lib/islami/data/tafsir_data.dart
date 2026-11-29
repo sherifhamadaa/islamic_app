@@ -1,5 +1,6 @@
 import 'dart:convert'; // لتحويل ملف التفسير من نص JSON إلى قوائم
 
+import 'package:flutter/foundation.dart'; // compute لفك JSON بعيدًا عن الخيط الرئيسي
 import 'package:flutter/services.dart'; // لقراءة ملفات الأصول (assets)
 
 class TafsirData { // يحمّل التفسير الميسر ويعطي تفسير أي آية
@@ -15,7 +16,7 @@ class TafsirData { // يحمّل التفسير الميسر ويعطي تفسي
     if (_instance != null) return Future.value(_instance); // إذا حُمّل سابقًا نرجعه فورًا
     return _loading ??= () async { // نبدأ التحميل إن لم يبدأ
       final raw = await rootBundle.loadString('assets/islami/tafsir_muyassar.json'); // نقرأ الملف كنص
-      final json = jsonDecode(raw) as Map<String, dynamic>; // نحوله إلى خريطة
+      final json = await compute(_decode, raw); // نفك JSON في خيط منفصل حتى لا يتجمد التطبيق
       final surahs = (json['surahs'] as List) // قائمة السور في الملف
           .map((s) => (s as List).cast<String>()) // كل سورة قائمة نصوص
           .toList(); // نحولها إلى قائمة
@@ -31,3 +32,5 @@ class TafsirData { // يحمّل التفسير الميسر ويعطي تفسي
     return list[ayah - 1]; // نص التفسير
   } // نهاية الدالة
 } // نهاية الكلاس
+
+Map<String, dynamic> _decode(String raw) => jsonDecode(raw) as Map<String, dynamic>; // فك JSON (دالة عليا لتعمل في isolate)

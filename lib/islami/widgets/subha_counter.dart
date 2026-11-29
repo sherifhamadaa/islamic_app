@@ -1,209 +1,145 @@
-import 'dart:math' as math; // دوال الرياضيات (جيب وجيب تمام وπ) لتوزيع الخرز على دائرة
+import 'dart:math' as math; // دوال الرياضيات لحساب منحنى الخيط
 
 import 'package:flutter/material.dart'; // أدوات واجهة فلاتر والرسم
 import 'package:flutter/services.dart'; // الاهتزاز عند الضغط
 
 import '../theme.dart'; // ألوان التطبيق ودالة الأرقام العربية
 
-class SubhaCounter extends StatefulWidget { // سبحة حقيقية عدد خرزها يساوي العدد المطلوب
+class SubhaCounter extends StatefulWidget { // سبحة إسلامية: حبات مجسّمة على خيط مع إمام وشرّابة
   const SubhaCounter({ // منشئ الويدجت
-    super.key, // مفتاح الويدجت (نستخدمه لإعادة الضبط عند تغيير الذكر)
-    required this.count, // العدد الحالي الذي قاله المستخدم
-    required this.total, // العدد المطلوب = عدد الخرز
-    required this.onTap, // دالة تُنفذ عند الضغط على السبحة
-    this.size = 240, // مقاس السبحة بالبكسل
+    super.key, // مفتاح الويدجت
+    required this.count, // العدد الحالي
+    required this.total, // العدد المطلوب
+    required this.onTap, // دالة الضغط
+    this.size = 240, // عرض السبحة
   }); // نهاية المنشئ
 
   final int count; // العدد الحالي
-  final int total; // العدد الكلي المطلوب
+  final int total; // العدد الكلي
   final VoidCallback onTap; // دالة الضغط
-  final double size; // مقاس الرسم
+  final double size; // عرض الرسم
 
-  @override // نعيد تعريف إنشاء الحالة
-  State<SubhaCounter> createState() => _SubhaCounterState(); // ننشئ حالة الويدجت
+  @override // إنشاء الحالة
+  State<SubhaCounter> createState() => _SubhaCounterState(); // الحالة
 } // نهاية الكلاس
 
-class _SubhaCounterState extends State<SubhaCounter> with SingleTickerProviderStateMixin { // الحالة مع محرك حركة
-  late final AnimationController _controller = // متحكم حركة دوران الخرز
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 260)); // مدة الحركة ٢٦٠ ملي ثانية
-  late double _from = widget.count.toDouble(); // موضع بداية الحركة (بعدد الخرز)
-  late double _to = widget.count.toDouble(); // موضع نهاية الحركة
+class _SubhaCounterState extends State<SubhaCounter> with SingleTickerProviderStateMixin { // الحالة مع حركة
+  late final AnimationController _pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 320)); // حركة نبض الحبة
 
-  int get _beads => widget.total < 1 ? 1 : widget.total; // عدد الخرز = العدد المطلوب (واحدة على الأقل)
-
-  double get _pos => _from + (_to - _from) * Curves.easeOutCubic.transform(_controller.value); // الموضع الحالي أثناء الحركة
-
-  @override // نعيد تعريف التحديث عند تغيّر القيم
-  void didUpdateWidget(SubhaCounter old) { // تُنفذ عندما يتغير العدد أو الإجمالي
-    super.didUpdateWidget(old); // نستدعي تنفيذ الأب
-    if (old.count != widget.count) { // إذا تغيّر العدد فقط نحرك الخرز
-      _from = _pos; // نبدأ من الموضع الحالي
-      _to = widget.count.toDouble(); // وننتهي عند العدد الجديد
-      _controller.forward(from: 0); // نشغّل الحركة من البداية
-    } // نهاية الشرط
+  @override // عند تغير القيم
+  void didUpdateWidget(SubhaCounter old) { // تحديث
+    super.didUpdateWidget(old); // الأب
+    if (old.count != widget.count && widget.count > 0) _pop.forward(from: 0); // ننبض الحبة الجديدة
   } // نهاية الدالة
 
-  @override // نعيد تعريف التخلص من الموارد
-  void dispose() { // تُنفذ عند إغلاق الشاشة
-    _controller.dispose(); // نحرر متحكم الحركة
-    super.dispose(); // نستدعي تنفيذ الأب
+  @override // التخلص
+  void dispose() { // تحرير
+    _pop.dispose(); // المتحكم
+    super.dispose(); // الأب
   } // نهاية الدالة
 
-  @override // نعيد تعريف البناء
+  @override // البناء
   Widget build(BuildContext context) { // نبني الواجهة
-    final done = widget.total > 0 && widget.count >= widget.total; // هل اكتمل العدد؟
+    final w = widget.size; // العرض
+    final h = w * 1.22; // الارتفاع يشمل الشرّابة
+    final done = widget.total > 0 && widget.count >= widget.total; // هل اكتمل العدد
     return GestureDetector( // لاكتشاف الضغط
-      behavior: HitTestBehavior.opaque, // الضغط يُلتقط على كامل المساحة
+      behavior: HitTestBehavior.opaque, // كامل المساحة
       onTap: () { // عند الضغط
-        if (widget.count < widget.total) HapticFeedback.selectionClick(); // اهتزاز خفيف مع كل خرزة
-        widget.onTap(); // نبلّغ الشاشة بالضغطة
+        if (widget.count < widget.total) HapticFeedback.selectionClick(); // اهتزاز خفيف
+        widget.onTap(); // نبلّغ الشاشة
       }, // نهاية الضغط
-      child: SizedBox( // صندوق بالمقاس المطلوب
-        width: widget.size, // العرض
-        height: widget.size, // الارتفاع
-        child: AnimatedBuilder( // يعيد الرسم أثناء الحركة
-          animation: _controller, // نراقب متحكم الحركة
-          builder: (context, _) => CustomPaint( // نرسم السبحة بيدنا
-            painter: _SubhaPainter(pos: _pos, beads: _beads, done: done), // الرسّام بالموضع وعدد الخرز
-            child: Center( // نوسّط الأرقام داخل الدائرة
-              child: Column(mainAxisSize: MainAxisSize.min, children: [ // عدد كبير وتحته الإجمالي
-                Text( // العدد الحالي
-                  Islami.ar(widget.count), // بأرقام عربية
-                  style: TextStyle( // نمط النص
-                    color: Colors.white, // أبيض فوق الخلفية الخضراء
-                    fontSize: widget.size * 0.2, // حجم نسبي للمقاس
-                    fontWeight: FontWeight.w600, // خط متوسط السُمك
-                    height: 1, // ارتفاع سطر ١ لتقليل الفراغ
-                  ), // نهاية النمط
-                ), // نهاية النص
-                SizedBox(height: widget.size * 0.015), // مسافة صغيرة
-                Text( // السطر السفلي
-                  done ? 'تم بحمد الله' : 'من ${Islami.ar(widget.total)}', // رسالة الإكمال أو الإجمالي
-                  style: TextStyle(color: done ? Islami.goldSoft : Islami.onEmeraldMuted, fontSize: widget.size * 0.055), // نمط النص
-                ), // نهاية النص
-              ]), // نهاية العمود
-            ), // نهاية التوسيط
+      child: SizedBox( // مساحة الرسم
+        width: w, height: h, // المقاس
+        child: Stack(children: [ // الرسم ثم الأرقام
+          Positioned.fill( // الرسم
+            child: AnimatedBuilder( // يعيد الرسم مع الحركة
+              animation: _pop, // المتحكم
+              builder: (context, _) => CustomPaint( // الرسم
+                painter: _SubhaPainter(count: widget.count, total: widget.total, pop: _pop.value, done: done), // الرسام
+              ), // نهاية الرسم
+            ), // نهاية البناء
           ), // نهاية الرسم
-        ), // نهاية AnimatedBuilder
-      ), // نهاية الصندوق
-    ); // نهاية GestureDetector
+          Positioned( // الأرقام داخل الحلقة
+            left: 0, right: 0, top: w * 0.41 - w * 0.12, // الموضع
+            child: Column(mainAxisSize: MainAxisSize.min, children: [ // العدد والإجمالي
+              Text(Islami.ar(widget.count), style: TextStyle(fontSize: w * 0.19, fontWeight: FontWeight.w700, color: done ? Islami.gold : Islami.ink, height: 1.1)), // العدد
+              Text('من ${Islami.ar(widget.total)}', style: TextStyle(fontSize: w * 0.05, color: Islami.ink3)), // الإجمالي
+            ]), // نهاية العمود
+          ), // نهاية الأرقام
+        ]), // نهاية الطبقات
+      ), // نهاية المساحة
+    ); // نهاية الضغط
   } // نهاية البناء
 } // نهاية الكلاس
 
-class _SubhaPainter extends CustomPainter { // الرسّام الذي يرسم الخرز والخيط والقرص
-  _SubhaPainter({required this.pos, required this.beads, required this.done}); // منشئ الرسّام
+class _SubhaPainter extends CustomPainter { // يرسم سبحة خشبية بسيطة
+  _SubhaPainter({required this.count, required this.total, required this.pop, required this.done}); // منشئ
 
-  final double pos; // موضع الدوران (كم خرزة عدّت)
-  final int beads; // عدد الخرز الكلي
-  final bool done; // هل اكتمل الذكر؟
+  final int count; // العدد
+  final int total; // الإجمالي
+  final double pop; // نبض الحبة (٠ إلى ١)
+  final bool done; // اكتمال
 
-  static const _goldLight = Color(0xFFFFF1C9); // ذهبي فاتح لنقطة اللمعان
-  static const _goldMid = Color(0xFFD9B35F); // ذهبي متوسط للجسم
-  static const _goldEdge = Color(0xFF8F6B25); // ذهبي غامق للحواف
+  int get _n => total <= 0 ? 1 : (total <= 33 ? total : 33); // عدد الحبات الظاهرة
 
-  @override // نعيد تعريف دالة الرسم
-  void paint(Canvas canvas, Size size) { // ترسم على اللوحة
-    final s = size.width; // مقاس اللوحة
-    final c = Offset(s / 2, s / 2); // مركز الدائرة
-    final ringR = s * 0.37; // نصف قطر دائرة الخرز
-    final step = 2 * math.pi / beads; // الزاوية بين كل خرزتين
-    final spacing = ringR * step; // المسافة بين مراكز الخرز على المحيط
-    final beadR = math.min(spacing * 0.46, s * 0.07); // نصف قطر الخرزة: يتقلص كلما زاد العدد وله حد أقصى
+  void _bead(Canvas c, Offset o, double r, bool used) { // حبة خشبية معتمة
+    final base = used ? const Color(0xFF8B5E34) : const Color(0xFF4A3220); // لون الحبة: مستخدمة أفتح قليلًا
+    final edge = used ? const Color(0xFF5E3C1E) : const Color(0xFF2A1B10); // لون الحافة
+    c.drawCircle(o + Offset(r * 0.08, r * 0.14), r, Paint()..color = Colors.black.withOpacity(0.18)); // ظل خفيف بلا تمويه
+    c.drawCircle(o, r, Paint()..shader = RadialGradient(center: const Alignment(-0.3, -0.35), radius: 1.0, colors: [Color.lerp(base, Colors.white, 0.12)!, base, edge], stops: const [0.0, 0.6, 1.0]).createShader(Rect.fromCircle(center: o, radius: r))); // تدرج هادئ
+    c.drawCircle(o, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 0.7..color = edge); // حد رفيع
+    c.drawCircle(o, r * 0.16, Paint()..color = Colors.black.withOpacity(0.55)); // ثقب الخيط
+  } // نهاية الدالة
 
-    final plate = Paint() // فرشاة صحن الخلفية
-      ..shader = RadialGradient(colors: [Islami.sand, Islami.emeraldSoft]).createShader(Rect.fromCircle(center: c, radius: s / 2)); // تدرج دائري
-    canvas.drawCircle(c, s / 2 - 1, plate); // نرسم صحن الخلفية
-    canvas.drawCircle( // نرسم إطار الصحن
-      c, // المركز
-      s / 2 - 1, // نصف القطر
-      Paint() // فرشاة الإطار
-        ..style = PaintingStyle.stroke // رسم حدود فقط
-        ..strokeWidth = 1.2 // سُمك الخط
-        ..color = Islami.gold.withValues(alpha: 0.45), // ذهبي شفاف
-    ); // نهاية رسم الإطار
+  @override // الرسم
+  void paint(Canvas canvas, Size size) { // نرسم
+    final w = size.width; // العرض
+    final cx = w / 2; // المركز الأفقي
+    final rx = w * 0.40, ry = w * 0.31; // نصفا قطر الحلقة
+    final cy = w * 0.10 + ry; // المركز الرأسي
+    final rect = Rect.fromCenter(center: Offset(cx, cy), width: rx * 2, height: ry * 2); // القطع الناقص
+    const g = 0.17; // فتحة الإمام
+    final path = Path()..arcTo(rect, math.pi / 2 + g, math.pi * 2 - g * 2, true); // مسار الحبات
+    final m = path.computeMetrics().first; // قياس المسار
+    final n = _n; // عدد الحبات
+    final step = n > 1 ? m.length / (n - 1) : m.length; // المسافة بين المراكز
+    final r = (step * 0.5).clamp(w * 0.03, w * 0.068).toDouble(); // حبات متلاصقة تقريبًا
+    final used = total <= 0 ? 0 : (done ? n : (count / total * n).floor()); // عدد الحبات المستخدمة
 
-    canvas.drawCircle( // نرسم الخيط الذي يحمل الخرز
-      c, // المركز
-      ringR, // نصف قطر الخيط
-      Paint() // فرشاة الخيط
-        ..style = PaintingStyle.stroke // حدود فقط
-        ..strokeWidth = 1.6 // سُمك الخيط
-        ..color = Islami.gold.withValues(alpha: 0.85), // ذهبي
-    ); // نهاية رسم الخيط
+    final thread = Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = const Color(0xFF2A1B10); // الخيط
+    final imamTop = Offset(cx, cy + ry); // نقطة التقاء الخيط بالإمام
+    canvas.drawPath(path, thread); // الخيط
+    canvas.drawLine(m.getTangentForOffset(0)!.position, imamTop, thread); // أحد طرفي الخيط
+    canvas.drawLine(m.getTangentForOffset(m.length)!.position, imamTop, thread); // الطرف الآخر
 
-    final discR = ringR - beadR - s * 0.04; // نصف قطر القرص الأوسط الذي يحمل الرقم
-    final disc = Paint() // فرشاة القرص
-      ..shader = RadialGradient( // تدرج دائري للقرص
-        center: const Alignment(-0.3, -0.4), // مصدر الضوء أعلى اليسار
-        colors: done // ألوان تتغير عند الإكمال
-            ? [const Color(0xFF3FA06B), Islami.success, const Color(0xFF145C34)] // أخضر النجاح
-            : [Islami.emerald, Islami.emeraldDeep, Color.lerp(Islami.emeraldDeep, Colors.black, 0.35)!], // أخضر التطبيق
-      ).createShader(Rect.fromCircle(center: c, radius: discR)); // نطبق التدرج على القرص
-    canvas.drawShadow(Path()..addOval(Rect.fromCircle(center: c, radius: discR)), Colors.black, 6, true); // ظل تحت القرص
-    canvas.drawCircle(c, discR, disc); // نرسم القرص
-    canvas.drawCircle( // نرسم حلقة ذهبية على حافة القرص
-      c, // المركز
-      discR, // نصف القطر
-      Paint() // فرشاة الحلقة
-        ..style = PaintingStyle.stroke // حدود فقط
-        ..strokeWidth = 1.4 // سُمك
-        ..color = _goldMid.withValues(alpha: 0.9), // ذهبي
-    ); // نهاية الحلقة
+    for (var i = 0; i < n; i++) { // الحبات
+      final p = m.getTangentForOffset(n > 1 ? i * step : m.length / 2)!.position; // موضع الحبة
+      final grow = (used > 0 && i == used - 1 && pop > 0 && pop < 1) ? 1 + 0.12 * math.sin(math.pi * pop) : 1.0; // انتفاخ بسيط للأخيرة
+      _bead(canvas, p, r * grow, i < used); // نرسم
+    } // نهاية الحبات
 
-    final order = List<int>.generate(beads, (i) => i) // قائمة أرقام الخرز
-      ..sort((a, b) { // نرتبها حسب ارتفاع الخرزة على الشاشة
-        final ya = math.sin(-math.pi / 2 + (a - pos) * step); // الإحداثي الرأسي للخرزة a
-        final yb = math.sin(-math.pi / 2 + (b - pos) * step); // الإحداثي الرأسي للخرزة b
-        return ya.compareTo(yb); // نرسم الأعلى أولًا لتظهر الأسفل فوقها
-      }); // نهاية الترتيب
-    for (final i in order) { // نرسم كل خرزة
-      final angle = -math.pi / 2 + (i - pos) * step; // زاوية الخرزة بعد الدوران
-      final center = c + Offset(math.cos(angle), math.sin(angle)) * ringR; // موضعها على الدائرة
-      final lit = (pos - i).clamp(0.0, 1.0); // درجة التلوين الذهبي (١ = تم عدّها)
-      _bead(canvas, center, beadR, lit); // نرسم الخرزة
-    } // نهاية حلقة الخرز
+    final iw = w * 0.075, ih = w * 0.16; // مقاس الإمام
+    final irect = Rect.fromLTWH(cx - iw / 2, imamTop.dy, iw, ih); // مستطيل الإمام
+    final irr = RRect.fromRectAndRadius(irect, Radius.circular(iw * 0.45)); // شكل الإمام
+    canvas.drawRRect(irr, Paint()..shader = const LinearGradient(colors: [Color(0xFF2A1B10), Color(0xFF7A5230), Color(0xFF4A3220)]).createShader(irect)); // لون الإمام
+    canvas.drawRRect(irr, Paint()..style = PaintingStyle.stroke..strokeWidth = 0.7..color = const Color(0xFF2A1B10)); // حد الإمام
 
-    final tip = Path() // سهم صغير يحدد الخرزة التالية
-      ..moveTo(c.dx, c.dy - ringR - beadR - 2) // رأس السهم السفلي
-      ..lineTo(c.dx - beadR * 0.6 - 2, c.dy - ringR - beadR - 2 - (beadR * 0.95 + 3)) // الزاوية العلوية اليسرى
-      ..lineTo(c.dx + beadR * 0.6 + 2, c.dy - ringR - beadR - 2 - (beadR * 0.95 + 3)) // الزاوية العلوية اليمنى
-      ..close(); // نغلق المثلث
-    canvas.drawPath(tip, Paint()..color = _goldMid); // نرسم السهم بالذهبي
-  } // نهاية دالة الرسم
+    final knot = Offset(cx, irect.bottom + r * 0.7); // عقدة صغيرة
+    canvas.drawCircle(knot, r * 0.7, Paint()..color = const Color(0xFF3A2616)); // العقدة
 
-  void _bead(Canvas canvas, Offset center, double r, double lit) { // ترسم خرزة واحدة بظل وتدرج ولمعة
-    canvas.drawCircle( // ظل الخرزة
-      center + Offset(0, r * 0.35), // أسفل الخرزة قليلًا
-      r, // نفس نصف القطر
-      Paint() // فرشاة الظل
-        ..color = Colors.black.withValues(alpha: 0.28) // أسود شفاف
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.45), // تغبيش الحواف
-    ); // نهاية الظل
-    final colors = [ // ألوان تدرج الخرزة من اللؤلؤي إلى الذهبي حسب lit
-      Color.lerp(Islami.paper, _goldLight, lit)!, // لون مركز اللمعان
-      Color.lerp(Islami.sand, _goldMid, lit)!, // لون الجسم
-      Color.lerp(Islami.muted, _goldEdge, lit)!, // لون الحافة
-    ]; // نهاية الألوان
-    canvas.drawCircle( // جسم الخرزة
-      center, // المركز
-      r, // نصف القطر
-      Paint() // فرشاة الجسم
-        ..shader = RadialGradient( // تدرج يعطي إحساس الكرة
-          center: const Alignment(-0.4, -0.45), // نقطة الضوء
-          radius: 1.05, // مدى التدرج
-          colors: colors, // الألوان
-          stops: const [0.0, 0.55, 1.0], // مواضع الألوان
-        ).createShader(Rect.fromCircle(center: center, radius: r)), // نطبقه على الخرزة
-    ); // نهاية الجسم
-    if (r > 2.5) { // نرسم لمعة صغيرة فقط إذا كانت الخرزة كبيرة بما يكفي
-      canvas.drawCircle( // نقطة اللمعان
-        center + Offset(-r * 0.38, -r * 0.4), // أعلى يسار الخرزة
-        r * 0.2, // حجم صغير
-        Paint()..color = Colors.white.withValues(alpha: 0.55 + 0.2 * lit), // أبيض شفاف
-      ); // نهاية اللمعة
-    } // نهاية الشرط
-  } // نهاية دالة الخرزة
+    final capTop = knot.dy + r * 0.5; // أعلى الشرّابة
+    final tl = w * 0.22; // طول الخيوط
+    const fibers = 13; // عدد الخيوط
+    for (var k = 0; k < fibers; k++) { // خيوط الشرّابة
+      final t = (k - (fibers - 1) / 2) / ((fibers - 1) / 2); // من -١ إلى ١
+      final x0 = cx + t * w * 0.012; // البداية
+      final x1 = cx + t * w * 0.05; // النهاية
+      canvas.drawLine(Offset(x0, capTop), Offset(x1, capTop + tl * (1 - 0.08 * t * t)), Paint()..strokeWidth = 1.4..strokeCap = StrokeCap.round..color = const Color(0xFF3A2616)); // خيط مستقيم
+    } // نهاية الخيوط
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, capTop + 2), width: w * 0.05, height: w * 0.026), Radius.circular(3)), Paint()..color = const Color(0xFF6B4A24)); // ربطة الشرّابة
+  } // نهاية الرسم
 
-  @override // نعيد تعريف شرط إعادة الرسم
-  bool shouldRepaint(_SubhaPainter old) => old.pos != pos || old.beads != beads || old.done != done; // نعيد الرسم عند تغيّر أي قيمة
-} // نهاية الرسّام
+  @override // متى نعيد الرسم
+  bool shouldRepaint(_SubhaPainter old) => old.count != count || old.total != total || old.pop != pop || old.done != done; // عند تغير القيم
+} // نهاية الكلاس

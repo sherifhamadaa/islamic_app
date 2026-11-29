@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart'; // compute لفك JSON بعيدًا عن الخيط الرئيسي
 import 'package:flutter/services.dart';
 
 class Hadith {
@@ -100,7 +101,7 @@ class ContentData {
   static Future<HadithBook> hadithBook(String file) async {
     final cached = _books[file];
     if (cached != null) return cached;
-    final json = jsonDecode(await rootBundle.loadString('assets/islami/$file')) as Map<String, dynamic>;
+    final json = await compute(_decode, await rootBundle.loadString('assets/islami/$file')); // فك JSON في isolate
     final meta = json['meta'] as Map<String, dynamic>;
     final list = (json['hadiths'] as List).cast<Map<String, dynamic>>().map((h) => Hadith(
           h['number'] as int,
@@ -115,7 +116,7 @@ class ContentData {
 
   static Future<List<DhikrSection>> adhkar() async {
     if (_adhkar != null) return _adhkar!;
-    final json = jsonDecode(await rootBundle.loadString('assets/islami/hisn_almuslim.json')) as Map<String, dynamic>;
+    final json = await compute(_decode, await rootBundle.loadString('assets/islami/hisn_almuslim.json')); // فك JSON في isolate
     final sections = (json['sections'] as List).cast<Map<String, dynamic>>().map((s) {
       final items = (s['items'] as List).cast<Map<String, dynamic>>().map((i) => DhikrItem(
             i['n'] as int,
@@ -134,3 +135,5 @@ class ContentData {
     return _adhkar!;
   }
 }
+
+Map<String, dynamic> _decode(String raw) => jsonDecode(raw) as Map<String, dynamic>; // فك JSON (دالة عليا لتعمل في isolate)

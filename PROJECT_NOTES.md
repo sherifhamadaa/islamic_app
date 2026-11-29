@@ -36,3 +36,28 @@ adhan: Egyptian method + Shafi، التعديلات مصفّرة؛ طابقت ج
 
 ## قائمة المتبقي
 تمركز الصفحات القصيرة، اختبار الحلقة بجهازين، القبلة، الوضع الليلي، الروابط العميقة، الصوت، مراجعة التجويد.
+
+## تحديث 2026-11-29
+- Pinch zoom في المصحف: `Listener` على الـ PageView (مش GestureDetector) + إيقاف سكرول الصفحات وقت الـ pinch.
+- المزيد: اتشالت كارت "مجاني وبدون إعلانات"؛ المصادر في زر "مصادر التطبيق". أضفنا "قصص الأنبياء والقرآن للأطفال" وقسم "النافذة العائمة" (مفتاح `islami_overlay_on`، محتاج صلاحية العرض فوق التطبيقات).
+- الحلقة: حذف الحلقة للمالك فقط، وخانة أجزاء لكل شخص 1..30 (تحقق في الواجهة والـ repository والـ rules).
+- **لازم تنشر `firestore.rules` من Firebase console** وإلا الحذف و تحقق 1..30 مش هيشتغلوا.
+- السبحة: رسم جديد (CustomPainter) بخرز + إمام + شرّابة.
+- قصص: `lib/islami/data/stories_data.dart` و `screens/stories_screen.dart`.
+- النافذة العائمة: `flutter_overlay_window ^1.0.2` + `overlayMain` في main.dart.
+- لسه: الأذان بأكتر من مؤذن (محتاج ملفات صوت مرخّصة)، وأيقونة اللانشر/السبلاش للأندرويد.
+- النافذة العائمة: بعرض الشاشة (`WindowSize.matchParent`) + شفافية ولون من المزيد (`islami_overlay_opacity`, `islami_overlay_color`). ارتفاعها 130×devicePixelRatio (وحدة الارتفاع في المكتبة غير مؤكدة، تُراجع على الجهاز).
+- الأذان: `audioplayers ^6.1.0` + `assets/islami/adhan/adhan_1.m4a` + `screens/adhan_screen.dart` (تجربة واختيار، مفتاح `islami_adhan_choice`). التشغيل التلقائي وقت الصلاة غير مُنفّذ (يحتاج إشعارات مجدولة وإذن exact alarm). rules اتنشرت 2026-11-29 23:39.
+
+## آخر التعديلات (30 نوفمبر) — اقرأ هذا القسم أولًا
+**الحالة:** التطبيق Android فقط. البناء بطيء (٧-١٠ دقايق) والتعديل في native/resources/pubspec يحتاج Stop ثم Run كامل.
+- **ودجت الشاشة الرئيسية** (بدل النافذة العائمة التي حُذفت مع مكتبة flutter_overlay_window): native في `android/.../IslamiWidgetProvider.kt` + `res/layout/widget_islami*.xml` (٧ layouts، كل واحد بخط مختلف) + `res/xml/islami_widget_info.xml` + `res/font/`. يعرض التاريخ الهجري والصلاة القادمة مع عدّ تنازلي. الإعدادات (تفعيل، ألوان خلفية وكتابة، شفافية، ٧ خطوط) في المزيد ← `_WidgetSettings` داخل `screens/misc_screens.dart`، والخدمة `services/widget_service.dart` (قناة `islami/widget`). المفتاح يتبع وجود الودجت فعليًا، وحذفه من الشاشة يقفله، وإيقافه من التطبيق يعرض «متوقف».
+- **الأذان التلقائي** native: `AdhanScheduler.kt` (AlarmManager + إشعار بصوت `res/raw/adhan_1.m4a`)، القناة `islami/adhan`، الخدمة `services/adhan_service.dart`، الشاشة `screens/adhan_screen.dart`. المؤذن: «المؤذن محمد جازي». غير مجرَّب على الجهاز (يحتاج إذن الإشعارات والمنبهات الدقيقة).
+- **السبحة**: خشبية بسيطة في `widgets/subha_counter.dart`.
+- **آية اليوم** تتغير يوميًا (`_verseRefs` في `screens/home_screen.dart`).
+- **القصص الدينية** اتشالت من التطبيق؛ نسخة موسّعة (١٥ قصة + مصادر + تابع القراءة) محفوظة في `_removed_stories/*.dart.txt` لو اتطلبت.
+- **الأداء**: Firebase يبدأ بدون انتظار، تبويبات lazy، الموقع محفوظ، تحميل القرآن مؤجل، فك JSON الكبير (تفسير/أحاديث/أذكار) في isolate، دفع بيانات الودجت مرة في اليوم.
+- **تنظيف**: حُذف الكود القديم (`lib/features`, `lib/core`, `lib/app.dart`, `lib/constants`)، `assets/data`، مجلدات ios/web/windows/linux/macos، `test/`، والمكتبات غير المستخدمة (mushaf_text, iconsax_flutter, cupertino_icons, flutter_native_splash). أيقونة التطبيق الأصلية في `design/icon_dark.png`.
+- **Splash/أيقونة**: موارد أندرويد (`launch_background`, `values*/styles.xml`, `mipmap-*`) بهوية التطبيق؛ لم يُتحقق من الـ splash على Android 12+ بعد.
+- **git**: `firebase_options.dart` و`google-services.json` في `.gitignore` (لا يُرفعان)؛ احتفظ بنسخة محلية منهما.
+- **معلّق**: commit/push من Android Studio (trailers: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>` و`Claude-Session: https://claude.ai/code/session_01MXHovZmNiDMv1uHgXG3xp3`)، تجربة الأذان والودجت بالخطوط على الجهاز، قياس سرعة الفتح.

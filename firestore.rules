@@ -13,7 +13,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['halqaId'])
         && isOwnerAfter(request.resource.data.halqaId);
-      allow list, update, delete: if false;
+      allow list, update: if false;
+      allow delete: if signedIn() && isOwner(resource.data.halqaId); // صاحب الحلقة يحذف كودها
     }
 
     match /halqas/{halqaId} {
@@ -21,6 +22,9 @@ service cloud.firestore {
       allow list: if signedIn() && request.auth.uid in resource.data.memberIds;
       allow create: if signedIn()
         && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.juzPerMember is int
+        && request.resource.data.juzPerMember >= 1
+        && request.resource.data.juzPerMember <= 30
         && request.resource.data.doneCount == 0
         && request.resource.data.memberCount == 0
         && request.resource.data.memberIds.size() == 0;
@@ -50,7 +54,7 @@ service cloud.firestore {
             && onlyChanges(['status', 'lastPage', 'updatedAt']))
           || (isOwner(halqaId) && request.resource.data.status == 'free')
         );
-        allow delete: if false;
+        allow delete: if isOwner(halqaId); // صاحب الحلقة يحذف الأجزاء
       }
 
       match /members/{uid} {

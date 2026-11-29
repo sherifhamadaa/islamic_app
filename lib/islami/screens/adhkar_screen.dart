@@ -110,22 +110,18 @@ class _AdhkarScreenState extends State<AdhkarScreen> { // حالة الشاشة
           children: [ // الكروت
             for (final s in featured) // لكل قسم مميز
               Card2( // كارت القسم
-                color: s.title == 'أذكار الصباح' // لون الصباح
-                    ? Islami.emerald // أخضر
-                    : s.title == 'أذكار المساء' // لون المساء
-                        ? Islami.emeraldDeep // أخضر غامق
-                        : Islami.paper, // لون عادي لباقي الأقسام
+                color: Islami.paper, // نفس اللون لكل الأقسام
                 onTap: () => _open(s), // الضغط يفتح القسم من البداية
                 child: Column( // محتوى الكارت
                   crossAxisAlignment: CrossAxisAlignment.start, // محاذاة للبداية
                   mainAxisAlignment: MainAxisAlignment.spaceBetween, // أيقونة أعلى وعنوان أسفل
                   children: [ // العناصر
                     Icon(_featuredIcon(s.title), // أيقونة القسم
-                        color: s.title == 'أذكار الصباح' || s.title == 'أذكار المساء' ? Islami.goldSoft : Islami.gold), // لونها
+                        color: Islami.gold), // لونها
                     Text(s.title, // عنوان القسم
                         style: TextStyle( // نمط العنوان
                             fontWeight: FontWeight.w700, // عريض
-                            color: s.title == 'أذكار الصباح' || s.title == 'أذكار المساء' ? Colors.white : Islami.ink)), // لونه
+                            color: Islami.ink)), // لونه
                   ], // نهاية العناصر
                 ), // نهاية العمود
               ), // نهاية الكارت

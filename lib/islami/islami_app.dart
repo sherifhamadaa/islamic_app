@@ -55,22 +55,27 @@ class IslamiShell extends StatefulWidget {
 
 class _IslamiShellState extends State<IslamiShell> {
   int _index = 0;
+  final _built = <int>{0}; // التبويبات التي فُتحت فعلًا (الباقي لا يُبنى)
 
   void _select(int i) {
-    setState(() => _index = i);
+    setState(() { _index = i; _built.add(i); });
+  }
+
+  Widget _page(int i) { // يبني التبويب عند أول فتح فقط لتسريع بدء التطبيق
+    if (!_built.contains(i)) return const SizedBox.shrink(); // لم يُفتح بعد
+    switch (i) {
+      case 0: return IslamiHomeScreen(onTab: _select);
+      case 1: return MushafIndexScreen();
+      case 2: return HalqaScreen();
+      case 3: return PrayerScreen();
+      default: return MoreScreen();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      IslamiHomeScreen(onTab: _select),
-      MushafIndexScreen(),
-      HalqaScreen(),
-      PrayerScreen(),
-      MoreScreen(),
-    ];
     return Scaffold(
-      body: IndexedStack(index: _index, children: pages),
+      body: IndexedStack(index: _index, children: [for (var i = 0; i < 5; i++) _page(i)]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _select,

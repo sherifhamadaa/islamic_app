@@ -34,6 +34,7 @@ class HalqaRepository {
 
   Future<String> createHalqa({required String name, required String ownerName, required int juzPerMember}) async {
     final user = await ensureSignedIn(ownerName);
+    if (juzPerMember < 1 || juzPerMember > 30) throw ArgumentError('juz-out-of-range'); // نرفض أي عدد خارج من ١ إلى ٣٠
     final ref = _halqas.doc();
     final code = _newCode();
     final batch = _db.batch();
@@ -150,4 +151,24 @@ class HalqaRepository {
     batch.update(halqaRef, {'doneCount': 0, 'khatmaNumber': FieldValue.increment(1)});
     await batch.commit();
   }
+
+  Future<void> deleteHalqa(String halqaId) async { // حذف الحلقة بالكامل (لصاحبها فقط)
+    final ref = _halqas.doc(halqaId); // مرجع الحلقة
+    final snap = await ref.get(); // نقرأ الحلقة لنعرف كود الدعوة
+    final data = snap.data(); // بياناتها
+    if (data == null) return; // محذوفة بالفعل
+    if (data['ownerId'] != uid) throw StateError('not-owner'); // لا يحذفها إلا صاحبها
+    final members = await ref.collection('members').get(); // كل الأعضاء
+    final batch = _db.batch(); // دفعة واحدة لتكون العملية كلها أو لا شيء
+    for (var n = 1; n <= 30; n++) { // نحذف الأجزاء الثلاثين
+      batch.delete(ref.collection('juz').doc('$n')); // حذف جزء
+    } // نهاية الحلقة
+    for (final m in members.docs) { // نحذف كل عضو
+      batch.delete(m.reference); // حذف عضو
+    } // نهاية الحلقة
+    final code = data['inviteCode'] as String?; // كود الدعوة
+    if (code != null && code.isNotEmpty) batch.delete(_invites.doc(code)); // نحذف الكود حتى لا يُستخدم
+    batch.delete(ref); // وأخيرًا نحذف الحلقة نفسها
+    await batch.commit(); // تنفيذ الدفعة
+  } // نهاية الدالة
 }

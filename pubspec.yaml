@@ -30,7 +30,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  mushaf_text: ^1.4.1
   shared_preferences: ^2.5.6
   adhan: ^2.0.0+1
   geolocator: ^14.1.2
@@ -40,12 +39,9 @@ dependencies:
   cloud_firestore: ^7.2.0
   share_plus: ^13.3.1
   hijri: ^3.0.0
+  audioplayers: ^6.1.0
 
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
-  iconsax_flutter: ^1.0.1
 
 dependency_overrides:
   shared_preferences_android: 2.4.28
@@ -60,7 +56,6 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
-  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -73,9 +68,9 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
-    - assets/data/quran-simple
-    - assets/data/pages.json
     - assets/islami/
+    - assets/islami/visual/
+    - assets/islami/adhan/
 
   fonts:
     - family: IBMPlexSansArabic
@@ -91,6 +86,18 @@ flutter:
     - family: KFGQPCHafs
       fonts:
         - asset: assets/fonts/KFGQPC_Hafs_V30.ttf
+    - family: Tajawal
+      fonts:
+        - asset: assets/fonts/Tajawal-Medium.ttf
+    - family: Almarai
+      fonts:
+        - asset: assets/fonts/Almarai-Regular.ttf
+    - family: ScheherazadeNew
+      fonts:
+        - asset: assets/fonts/ScheherazadeNew-Regular.ttf
+    - family: Lateef
+      fonts:
+        - asset: assets/fonts/Lateef-Regular.ttf
     - family: Amiri
       fonts:
         - asset: assets/fonts/Amiri-Regular.ttf
@@ -129,9 +136,4 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
-flutter_native_splash:
-    color: "#F5F0E6"
-    android: true
-    ios: true
-    fullscreen: true
 

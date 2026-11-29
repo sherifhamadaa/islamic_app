@@ -103,7 +103,7 @@ class _TasbeehScreenState extends State<TasbeehScreen> { // حالة الشاش�
           count: _count, // العدد الحالي
           total: _target, // عدد الخرز = الهدف
           onTap: _tap, // دالة الضغط
-          size: 290, // مقاس كبير للتسبيح الحر
+          size: 280, // مقاس كبير للتسبيح الحر
         ), // نهاية السبحة
         if (_count >= _target) // عند اكتمال الدورة نعرض زر البدء من جديد
           Padding( // مسافة حول الزر

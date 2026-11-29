@@ -121,6 +121,9 @@ class _MushafScreenState extends State<MushafScreen> {
   int _page = 1;
   double _fontSize = 19; // حجم خط المصحف الحالي
   double _baseFont = 19; // حجم الخط لحظة بداية القرص بالأصابع
+  final Map<int, Offset> _pts = {}; // مواضع الأصابع الملامسة للشاشة الآن
+  double _startDist = 0; // المسافة بين الإصبعين لحظة بداية القرص
+  bool _pinching = false; // هل المستخدم يقرص الآن
   static const _fontKey = 'islami_mushaf_font'; // مفتاح حفظ حجم الخط
   bool _tajweed = true;
 
@@ -150,6 +153,36 @@ class _MushafScreenState extends State<MushafScreen> {
   }
 
   Future<void> _saveFont() async => (await SharedPreferences.getInstance()).setDouble(_fontKey, _fontSize); // نحفظ حجم الخط
+
+  double _dist() { // المسافة بين أول إصبعين
+    final v = _pts.values.toList(); // مواضع الأصابع
+    return (v[0] - v[1]).distance; // المسافة الإقليدية
+  } // نهاية الدالة
+
+  void _down(PointerDownEvent e) { // لمس إصبع جديد
+    _pts[e.pointer] = e.position; // نسجل موضعه
+    if (_pts.length == 2) { // أصبح إصبعان
+      _startDist = _dist(); // نحفظ المسافة الابتدائية
+      _baseFont = _fontSize; // ونحفظ الحجم الحالي
+      setState(() => _pinching = true); // نوقف تقليب الصفحات أثناء القرص
+    } // نهاية الشرط
+  } // نهاية الدالة
+
+  void _move(PointerMoveEvent e) { // حركة إصبع
+    if (!_pts.containsKey(e.pointer)) return; // نتجاهل إصبعًا غير مسجل
+    _pts[e.pointer] = e.position; // نحدّث موضعه
+    if (_pinching && _pts.length >= 2 && _startDist > 0) { // أثناء القرص
+      setState(() => _fontSize = (_baseFont * _dist() / _startDist).clamp(14.0, 40.0)); // الحجم يتناسب مع المسافة
+    } // نهاية الشرط
+  } // نهاية الدالة
+
+  void _up(PointerEvent e) { // رفع إصبع أو إلغاء اللمس
+    _pts.remove(e.pointer); // نحذف الإصبع
+    if (_pinching && _pts.length < 2) { // انتهى القرص
+      _saveFont(); // نحفظ الحجم
+      setState(() => _pinching = false); // نعيد تقليب الصفحات
+    } // نهاية الشرط
+  } // نهاية الدالة
 
   void _zoom(double delta) { // أزرار + و − للتكبير والتصغير
     setState(() => _fontSize = (_fontSize + delta).clamp(14, 40).toDouble()); // نغيّر الحجم ضمن الحدود
@@ -199,14 +232,14 @@ class _MushafScreenState extends State<MushafScreen> {
               ),
             ),
             Expanded(
-              child: GestureDetector( // لاكتشاف القرص بإصبعين
-                onScaleStart: (_) => _baseFont = _fontSize, // عند بداية اللمس نحفظ الحجم الحالي
-                onScaleUpdate: (d) { // أثناء حركة الأصابع
-                  if (d.pointerCount >= 2) setState(() => _fontSize = (_baseFont * d.scale).clamp(14.0, 40.0)); // نضرب الحجم في نسبة القرص
-                }, // نهاية التحديث
-                onScaleEnd: (_) => _saveFont(), // عند رفع الأصابع نحفظ الحجم
+              child: Listener( // يلتقط اللمس الخام فيعمل القرص من أي مكان
+                onPointerDown: _down, // إصبع نزل
+                onPointerMove: _move, // إصبع تحرك
+                onPointerUp: _up, // إصبع ارتفع
+                onPointerCancel: _up, // إلغاء اللمس
                 child: PageView.builder(
                 controller: _controller,
+                physics: _pinching ? const NeverScrollableScrollPhysics() : null, // نمنع التقليب أثناء القرص
                 itemCount: QuranData.pageCount,
                 onPageChanged: (i) {
                   setState(() => _page = i + 1);
@@ -219,7 +252,7 @@ class _MushafScreenState extends State<MushafScreen> {
                   tajweed: _tajweed,
                 ),
               ),
-              ), // نهاية GestureDetector
+              ), // نهاية Listener
             ),
             if (_tajweed) _Legend(),
             Padding(
