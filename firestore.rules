@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function halqa(id) { return get(/databases/$(database)/documents/halqas/$(id)).data; }
+    function isOwner(id) { return signedIn() && halqa(id).ownerId == request.auth.uid; }
+    function isOwnerAfter(id) { return signedIn() && getAfter(/databases/$(database)/documents/halqas/$(id)).data.ownerId == request.auth.uid; }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['halqaId'])
+        && isOwnerAfter(request.resource.data.halqaId);
+      allow list, update, delete: if false;
+    }
+
+    match /halqas/{halqaId} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.doneCount == 0
+        && request.resource.data.memberCount == 0
+        && request.resource.data.memberIds.size() == 0;
+      allow update: if signedIn() && (
+        (onlyChanges(['memberCount', 'memberIds'])
+          && request.resource.data.memberCount == resource.data.memberCount + 1
+          && request.resource.data.memberIds.toSet().difference(resource.data.memberIds.toSet()) == [request.auth.uid].toSet())
+        || (onlyChanges(['doneCount'])
+          && request.auth.uid in resource.data.memberIds
+          && request.resource.data.doneCount == resource.data.doneCount + 1
+          && request.resource.data.doneCount <= 30)
+        || (isOwner(halqaId) && onlyChanges(['doneCount', 'khatmaNumber', 'name']))
+      );
+      allow delete: if isOwner(halqaId);
+
+      match /juz/{n} {
+        allow read: if signedIn();
+        allow create: if isOwnerAfter(halqaId) && request.resource.data.status == 'free';
+        allow update: if signedIn() && (
+          (resource.data.status == 'free'
+            && request.resource.data.status == 'reading'
+            && request.resource.data.assigneeId == request.auth.uid
+            && onlyChanges(['status', 'assigneeId', 'assigneeName', 'updatedAt']))
+          || (resource.data.assigneeId == request.auth.uid
+            && request.resource.data.assigneeId == request.auth.uid
+            && request.resource.data.status in ['reading', 'done']
+            && onlyChanges(['status', 'lastPage', 'updatedAt']))
+          || (isOwner(halqaId) && request.resource.data.status == 'free')
+        );
+        allow delete: if false;
+      }
+
+      match /members/{uid} {
+        allow read: if signedIn() && (uid == request.auth.uid || request.auth.uid in halqa(halqaId).memberIds);
+        allow create: if signedIn() && uid == request.auth.uid;
+        allow update: if signedIn() && uid == request.auth.uid && onlyChanges(['displayName', 'juz']);
+        allow delete: if signedIn() && (uid == request.auth.uid || isOwner(halqaId));
+      }
+    }
+  }
+}
