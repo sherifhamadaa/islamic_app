@@ -1,0 +1,218 @@
+import 'package:flutter/material.dart'; // أدوات واجهة فلاتر
+import 'package:shared_preferences/shared_preferences.dart'; // حفظ آخر قصة وموضع القراءة
+
+import '../data/stories_data.dart'; // بيانات القصص
+import '../theme.dart'; // ألوان التطبيق ودالة الأرقام العربية
+
+const _kLastId = 'islami_story_last'; // مفتاح آخر قصة مقروءة
+const _kLastOff = 'islami_story_off'; // مفتاح موضع التمرير داخل القصة
+
+class StoriesScreen extends StatefulWidget { // شاشة قائمة القصص بتبويبين
+  const StoriesScreen({super.key}); // منشئ الشاشة
+
+  @override // إنشاء الحالة
+  State<StoriesScreen> createState() => _StoriesScreenState(); // الحالة
+} // نهاية الكلاس
+
+class _StoriesScreenState extends State<StoriesScreen> { // حالة الشاشة
+  Story? _last; // آخر قصة كان المستخدم يقرؤها
+  double _off = 0; // موضع التمرير المحفوظ
+
+  @override // عند الفتح
+  void initState() { // تهيئة
+    super.initState(); // الأب
+    _loadLast(); // نقرأ آخر قصة
+  } // نهاية الدالة
+
+  Future<void> _loadLast() async { // قراءة آخر قصة محفوظة
+    final p = await SharedPreferences.getInstance(); // المخزن
+    final id = p.getInt(_kLastId); // رقم القصة
+    if (!mounted) return; // الشاشة أُغلقت
+    setState(() { // نحدّث
+      _last = id == null ? null : StoriesData.byId(id); // القصة
+      _off = p.getDouble(_kLastOff) ?? 0; // الموضع
+    }); // نهاية التحديث
+  } // نهاية الدالة
+
+  Future<void> _resume() async { // متابعة القراءة من حيث توقف
+    final s = _last; // القصة
+    if (s == null) return; // لا شيء
+    final list = s.prophet ? StoriesData.prophets() : StoriesData.quranic(); // قائمتها
+    final i = list.indexWhere((x) => x.id == s.id); // ترتيبها
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => StoryReaderScreen(stories: list, index: i < 0 ? 0 : i, startOffset: _off))); // نفتح القارئ
+    _loadLast(); // نحدّث البطاقة بعد العودة
+  } // نهاية الدالة
+
+  @override // نعيد تعريف البناء
+  Widget build(BuildContext context) { // نبني الواجهة
+    return DefaultTabController( // متحكم التبويبات
+      length: 2, // تبويبان: الأنبياء والقرآن
+      child: Scaffold( // هيكل الشاشة
+        appBar: AppBar( // شريط العنوان
+          title: Text('قصص دينية'), // العنوان
+          bottom: TabBar( // التبويبات
+            labelColor: Islami.emerald, // لون التبويب المختار
+            unselectedLabelColor: Islami.ink3, // لون غير المختار
+            indicatorColor: Islami.gold, // لون المؤشر
+            tabs: [Tab(text: 'قصص الأنبياء'), Tab(text: 'قصص من القرآن')], // العناوين
+          ), // نهاية التبويبات
+        ), // نهاية الشريط
+        body: Column(children: [ // بطاقة المتابعة ثم القوائم
+          if (_last != null) // تظهر فقط لو كانت هناك قصة سابقة
+            Padding( // هوامش
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 0), // الحشو
+              child: Card2( // البطاقة
+                onTap: _resume, // الضغط يكمل القراءة
+                child: Row(children: [ // أيقونة ونص
+                  Icon(Icons.bookmark_rounded, color: Islami.gold), // أيقونة
+                  SizedBox(width: 12), // مسافة
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ // النص
+                    Text('تابع القراءة', style: TextStyle(fontWeight: FontWeight.w700, color: Islami.emerald)), // العنوان
+                    Text(_last!.title, style: TextStyle(fontSize: 13, color: Islami.ink2)), // اسم القصة
+                  ])), // نهاية النص
+                  Icon(Icons.chevron_left_rounded, color: Islami.muted), // سهم
+                ]), // نهاية الصف
+              ), // نهاية البطاقة
+            ), // نهاية الحشو
+          Expanded(child: TabBarView(children: [ // محتوى التبويبات
+            _StoryList(stories: StoriesData.prophets(), onBack: _loadLast), // قائمة قصص الأنبياء
+            _StoryList(stories: StoriesData.quranic(), onBack: _loadLast), // قائمة القصص القرآنية
+          ])), // نهاية المحتوى
+        ]), // نهاية العمود
+      ), // نهاية الهيكل
+    ); // نهاية المتحكم
+  } // نهاية البناء
+} // نهاية الكلاس
+
+class _StoryList extends StatelessWidget { // قائمة بطاقات القصص
+  const _StoryList({required this.stories, required this.onBack}); // منشئ القائمة
+
+  final List<Story> stories; // القصص المعروضة
+  final VoidCallback onBack; // استدعاء عند العودة من القراءة
+
+  @override // نعيد تعريف البناء
+  Widget build(BuildContext context) { // نبني الواجهة
+    return ListView.separated( // قائمة مفصولة
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 24), // الهوامش
+      itemCount: stories.length, // عدد القصص
+      separatorBuilder: (_, __) => SizedBox(height: 10), // مسافة بين البطاقات
+      itemBuilder: (context, i) { // بناء بطاقة
+        final s = stories[i]; // القصة
+        return Card2( // بطاقة بتصميم التطبيق
+          onTap: () async { await Navigator.push(context, MaterialPageRoute(builder: (_) => StoryReaderScreen(stories: stories, index: i))); onBack(); }, // فتح القصة ثم تحديث المتابعة
+          child: Row(children: [ // صف: رقم ثم عنوان
+            Container( // دائرة الرقم
+              width: 44, // العرض
+              height: 44, // الارتفاع
+              alignment: Alignment.center, // توسيط
+              decoration: BoxDecoration(color: Islami.emerald, shape: BoxShape.circle), // دائرة خضراء
+              child: Text(Islami.ar(i + 1), style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), // الرقم
+            ), // نهاية الدائرة
+            SizedBox(width: 14), // مسافة
+            Expanded( // نص البطاقة
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ // عمود
+                Text(s.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)), // العنوان
+                SizedBox(height: 2), // مسافة صغيرة
+                Text(s.ref, style: TextStyle(fontSize: 12, color: Islami.ink3)), // مواضع الذكر
+              ]), // نهاية العمود
+            ), // نهاية النص
+            Icon(Icons.chevron_left_rounded, color: Islami.muted), // سهم
+          ]), // نهاية الصف
+        ); // نهاية البطاقة
+      }, // نهاية البناء
+    ); // نهاية القائمة
+  } // نهاية البناء
+} // نهاية الكلاس
+
+class StoryReaderScreen extends StatefulWidget { // شاشة قراءة قصة مع التنقل بين القصص
+  const StoryReaderScreen({super.key, required this.stories, required this.index, this.startOffset = 0}); // منشئ الشاشة
+
+  final List<Story> stories; // قائمة القصص
+  final int index; // رقم القصة الحالية
+  final double startOffset; // موضع البدء بالتمرير (للمتابعة)
+
+  @override // نعيد تعريف إنشاء الحالة
+  State<StoryReaderScreen> createState() => _StoryReaderScreenState(); // ننشئ الحالة
+} // نهاية الكلاس
+
+class _StoryReaderScreenState extends State<StoryReaderScreen> { // حالة شاشة القراءة
+  late int _i = widget.index; // القصة الحالية
+  double _font = 19; // حجم الخط
+  late final ScrollController _sc = ScrollController(initialScrollOffset: widget.startOffset); // متحكم التمرير
+
+  @override // عند الفتح
+  void initState() { // تهيئة
+    super.initState(); // الأب
+    _sc.addListener(_save); // نحفظ الموضع أثناء التمرير
+    _save(); // نحفظ القصة الحالية فورًا
+  } // نهاية الدالة
+
+  @override // عند الإغلاق
+  void dispose() { // تحرير
+    _save(); // حفظ أخير
+    _sc.dispose(); // المتحكم
+    super.dispose(); // الأب
+  } // نهاية الدالة
+
+  DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0); // آخر وقت حفظ
+
+  Future<void> _save({bool force = false}) async { // حفظ القصة والموضع (بحد أدنى نصف ثانية بين الحفظات)
+    final now = DateTime.now(); // الآن
+    if (!force && now.difference(_lastSave).inMilliseconds < 500) return; // نخفف الكتابة
+    _lastSave = now; // نسجّل الوقت
+    final p = await SharedPreferences.getInstance(); // المخزن
+    await p.setInt(_kLastId, widget.stories[_i].id); // رقم القصة
+    await p.setDouble(_kLastOff, _sc.hasClients ? _sc.offset : 0); // الموضع
+  } // نهاية الدالة
+
+  void _go(int to) { // الانتقال لقصة أخرى
+    setState(() => _i = to); // نغيّر القصة
+    if (_sc.hasClients) _sc.jumpTo(0); // نبدأ من الأعلى
+    _save(force: true); // نحفظ
+  } // نهاية الدالة
+
+  @override // نعيد تعريف البناء
+  Widget build(BuildContext context) { // نبني الواجهة
+    final s = widget.stories[_i]; // القصة الحالية
+    return Scaffold( // هيكل الشاشة
+      appBar: AppBar( // شريط العنوان
+        title: Text(s.title), // اسم القصة
+        actions: [ // أزرار الخط
+          IconButton(tooltip: 'تصغير الخط', onPressed: () => setState(() => _font = (_font - 2).clamp(15, 30).toDouble()), icon: Icon(Icons.text_decrease_rounded)), // تصغير
+          IconButton(tooltip: 'تكبير الخط', onPressed: () => setState(() => _font = (_font + 2).clamp(15, 30).toDouble()), icon: Icon(Icons.text_increase_rounded)), // تكبير
+        ], // نهاية الأزرار
+      ), // نهاية الشريط
+      body: ListView( // محتوى قابل للتمرير
+        controller: _sc, // متحكم التمرير
+        padding: EdgeInsets.fromLTRB(20, 8, 20, 24), // الهوامش
+        children: [ // العناصر
+          Text('${s.ref}', style: TextStyle(color: Islami.gold, fontWeight: FontWeight.w600, fontSize: 13)), // مواضع الذكر
+          SizedBox(height: 12), // مسافة
+          for (final p in s.paras) ...[ // كل فقرة
+            Text(p, style: TextStyle(fontSize: _font, height: 1.9)), // نص الفقرة
+            SizedBox(height: 14), // مسافة بين الفقرات
+          ], // نهاية الفقرات
+          Container( // بطاقة الدرس المستفاد
+            padding: EdgeInsets.all(16), // حشو
+            decoration: BoxDecoration(color: Islami.emerald, borderRadius: BorderRadius.circular(16)), // خلفية خضراء
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ // عمود
+              Text('الدرس المستفاد', style: TextStyle(color: Islami.goldSoft, fontWeight: FontWeight.w700)), // عنوان الدرس
+              SizedBox(height: 6), // مسافة
+              Text(s.lesson, style: TextStyle(color: Colors.white, fontSize: _font - 1, height: 1.7)), // نص الدرس
+            ]), // نهاية العمود
+          ), // نهاية البطاقة
+          SizedBox(height: 12), // مسافة
+          Text('المصادر: ${s.sources}', style: TextStyle(fontSize: 12, color: Islami.ink3, height: 1.6)), // المصادر
+          SizedBox(height: 18), // مسافة
+          Row(children: [ // أزرار السابق والتالي
+            if (_i > 0) // لو هناك قصة سابقة
+              Expanded(child: OutlinedButton(onPressed: () => _go(_i - 1), child: Text('القصة السابقة'))), // زر السابق
+            if (_i > 0 && _i < widget.stories.length - 1) SizedBox(width: 10), // مسافة بين الزرين
+            if (_i < widget.stories.length - 1) // لو هناك قصة تالية
+              Expanded(child: FilledButton(onPressed: () => _go(_i + 1), child: Text('القصة التالية'))), // زر التالي
+          ]), // نهاية الصف
+        ], // نهاية العناصر
+      ), // نهاية المحتوى
+    ); // نهاية الهيكل
+  } // نهاية البناء
+} // نهاية الكلاس
